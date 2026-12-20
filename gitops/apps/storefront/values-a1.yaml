@@ -1,0 +1,61 @@
+# Configuration A1 — Empirical Resource Right-Sizing
+# - Adds measured CPU/memory requests & limits based on A0 profiling
+# - Eliminates OOMKilled restarts and hot-path CFS CPU throttling
+# - Still runs without HPA and on fixed baseline worker nodes
+
+global:
+  configProfile: a1-rightsized
+
+autoscaling:
+  enabled: false
+
+trafficBalancing:
+  headlessGrpc: false
+  overloadShedding: false
+
+components:
+  frontend:
+    replicas: 2
+    resources:
+      requests: { cpu: 200m, memory: 256Mi }
+      limits:   { cpu: 600m, memory: 512Mi }
+  frontend-proxy:
+    replicas: 2
+    resources:
+      requests: { cpu: 150m, memory: 128Mi }
+      limits:   { cpu: 500m, memory: 256Mi }
+  checkout:
+    replicas: 2
+    resources:
+      requests: { cpu: 150m, memory: 128Mi }
+      limits:   { cpu: 500m, memory: 256Mi }
+  cart:
+    replicas: 2
+    resources:
+      requests: { cpu: 150m, memory: 128Mi }
+      limits:   { cpu: 500m, memory: 256Mi }
+  product-catalog:
+    replicas: 2
+    resources:
+      requests: { cpu: 100m, memory: 64Mi }
+      limits:   { cpu: 400m, memory: 192Mi }
+  email:
+    replicas: 1
+    resources:
+      requests: { cpu: 75m, memory: 96Mi }
+      limits:   { cpu: 600m, memory: 256Mi }
+  accounting:
+    replicas: 1
+    resources:
+      requests: { cpu: 150m, memory: 192Mi }
+      limits:   { cpu: 600m, memory: 384Mi }
+  recommendation:
+    replicas: 1
+    resources:
+      requests: { cpu: 150m, memory: 96Mi }
+      limits:   { cpu: 700m, memory: 256Mi }
+  ad:
+    replicas: 1
+    resources:
+      requests: { cpu: 30m, memory: 192Mi }
+      limits:   { cpu: 200m, memory: 384Mi }

@@ -1,0 +1,24 @@
+# Configuration A2 — A1 Right-Sizing + Pod-Tier Autoscaling (HPA)
+# - Inherits A1 empirically derived requests & limits
+# - Enables Horizontal Pod Autoscaler across critical path & auxiliary bottlenecks
+# - Fixed baseline worker nodes expose Pending-pod saturation ceiling
+
+global:
+  configProfile: a2-hpa
+
+autoscaling:
+  enabled: true
+  scaleDownStabilizationSeconds: 300
+  targets:
+    frontend:        { minReplicas: 2, maxReplicas: 8, targetCPUUtilizationPercentage: 65 }
+    frontend-proxy:  { minReplicas: 2, maxReplicas: 8, targetCPUUtilizationPercentage: 65 }
+    checkout:        { minReplicas: 2, maxReplicas: 8, targetCPUUtilizationPercentage: 65 }
+    cart:            { minReplicas: 2, maxReplicas: 6, targetCPUUtilizationPercentage: 65 }
+    product-catalog: { minReplicas: 2, maxReplicas: 8, targetCPUUtilizationPercentage: 65 }
+    product-reviews: { minReplicas: 2, maxReplicas: 6, targetCPUUtilizationPercentage: 65 }
+    email:           { minReplicas: 2, maxReplicas: 8, targetCPUUtilizationPercentage: 60 }
+    recommendation:  { minReplicas: 1, maxReplicas: 4, targetCPUUtilizationPercentage: 65 }
+
+trafficBalancing:
+  headlessGrpc: false
+  overloadShedding: false

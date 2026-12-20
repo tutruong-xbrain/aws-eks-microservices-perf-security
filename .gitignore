@@ -1,0 +1,22 @@
+# Terraform state & local variable files
+**/.terraform/*
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.tfvars
+!*.tfvars.example
+crash.log
+
+# Secrets & credentials
+.env
+.env.*
+*.pem
+*.key
+*accessKeys*.csv
+
+# OS & Editor files
+.DS_Store
+Thumbs.db
+.vscode/
+__pycache__/
+*.pyc
