@@ -41,9 +41,9 @@ jobs:
       - name: Run Trivy IaC config scan
         run: |
           docker run --rm -v "$PWD:/work" -w /work aquasec/trivy:latest \
-            config --severity CRITICAL --exit-code 1 infra/
+            config --ignorefile .trivyignore.yaml --severity CRITICAL --exit-code 1 infra/
           docker run --rm -v "$PWD:/work" -w /work aquasec/trivy:latest \
-            config --severity CRITICAL --exit-code 1 gitops/
+            config --ignorefile .trivyignore.yaml --severity CRITICAL --exit-code 1 gitops/
 
   secure-delivery-gate:
     name: Secure delivery gate

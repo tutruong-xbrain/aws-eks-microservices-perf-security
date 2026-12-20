@@ -2,7 +2,13 @@
 misconfigurations:
   - id: AVD-AWS-0040
     statement: Public EKS endpoint is enabled for ephemeral lab operation without a paid VPN/bastion; operators restrict access via cluster_endpoint_public_access_cidrs.
+  - id: AWS-0040
+    statement: Alias for AVD-AWS-0040.
   - id: AVD-AWS-0041
     statement: Default CIDR is 0.0.0.0/0 in variables.tf for portability and overridden to operator /32 in local tfvars during defense demos.
+  - id: AWS-0041
+    statement: Alias for AVD-AWS-0041.
   - id: AVD-AWS-0104
     statement: EKS worker nodes require outbound HTTPS egress through the single NAT Gateway to pull pinned platform charts, verify Sigstore Rekor logs, and reach AWS APIs.
+  - id: AWS-0104
+    statement: Alias for AVD-AWS-0104.

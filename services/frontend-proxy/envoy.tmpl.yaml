@@ -30,7 +30,7 @@ static_resources:
                       resource_detectors:
                         - name: envoy.tracers.opentelemetry.resource_detectors.environment
                           typed_config:
-                            "@type": type.googleapis.com/envoy.extensions.tracers.opentelemetry.resource_detectors.environment.v3.EnvironmentResourceDetectorConfig
+                            "@type": type.googleapis.com/envoy.extensions.tracers.opentelemetry.resource_detectors.v3.EnvironmentResourceDetectorConfig
                 route_config:
                   name: local_route
                   virtual_hosts:

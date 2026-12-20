@@ -108,6 +108,17 @@ jobs:
             UPSTREAM="${UPSTREAM_REPO}:${UPSTREAM_VERSION}-${svc}"
             TARGET_REPO="${ECR_REGISTRY}/${ECR_PREFIX}/${svc}"
             TAG="${UPSTREAM_VERSION}"
+            if aws ecr describe-images --repository-name "${ECR_PREFIX}/${svc}" --image-ids imageTag="${TAG}" >/dev/null 2>&1; then
+              DIGEST=$(aws ecr describe-images --repository-name "${ECR_PREFIX}/${svc}" --image-ids imageTag="${TAG}" --query 'imageDetails[0].imageDigest' --output text)
+              SIG_TAG="${DIGEST/:/-}.sig"
+              if aws ecr describe-images --repository-name "${ECR_PREFIX}/${svc}" --image-ids imageTag="${SIG_TAG}" >/dev/null 2>&1; then
+                echo "=== Reusing already-signed immutable ECR image for ${svc} (${DIGEST}) ==="
+                jq --arg svc "${svc}" --arg tag "${TAG}" --arg digest "${DIGEST}" \
+                  '.[$svc] = {tag: $tag, digest: $digest}' artifacts/ecr-digests.json > artifacts/ecr-digests.tmp && mv artifacts/ecr-digests.tmp artifacts/ecr-digests.json
+                continue
+              fi
+            fi
+
             echo "=== Processing ${svc} (${UPSTREAM}) ==="
             docker pull "${UPSTREAM}"
             docker tag "${UPSTREAM}" "${TARGET_REPO}:${TAG}"
@@ -115,12 +126,8 @@ jobs:
             run_trivy image --format cyclonedx --output "artifacts/sbom/${svc}.cdx.json" "${TARGET_REPO}:${TAG}"
             run_trivy image --severity HIGH,CRITICAL --format table --output "artifacts/trivy/${svc}.txt" "${TARGET_REPO}:${TAG}" || true
 
-            if aws ecr describe-images --repository-name "${ECR_PREFIX}/${svc}" --image-ids imageTag="${TAG}" >/dev/null 2>&1; then
-              DIGEST=$(aws ecr describe-images --repository-name "${ECR_PREFIX}/${svc}" --image-ids imageTag="${TAG}" --query 'imageDetails[0].imageDigest' --output text)
-            else
-              docker push "${TARGET_REPO}:${TAG}"
-              DIGEST=$(aws ecr describe-images --repository-name "${ECR_PREFIX}/${svc}" --image-ids imageTag="${TAG}" --query 'imageDetails[0].imageDigest' --output text)
-            fi
+            docker push "${TARGET_REPO}:${TAG}"
+            DIGEST=$(aws ecr describe-images --repository-name "${ECR_PREFIX}/${svc}" --image-ids imageTag="${TAG}" --query 'imageDetails[0].imageDigest' --output text)
 
             cosign sign --yes "${TARGET_REPO}@${DIGEST}"
             cosign attest --yes --type cyclonedx --predicate "artifacts/sbom/${svc}.cdx.json" "${TARGET_REPO}@${DIGEST}"
