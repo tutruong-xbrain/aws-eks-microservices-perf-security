@@ -3,6 +3,10 @@ default:
 components:
   load-generator:
     enabled: false
+  checkout:
+    envOverrides:
+      - name: SHIPPING_ADDR
+        value: http://shipping:8080
   flagd:
     sidecarContainers: []
 grafana:

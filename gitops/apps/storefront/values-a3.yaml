@@ -11,6 +11,11 @@ components:
     podAnnotations:
       lab.eks-perf-sec/resilience: a3
   checkout:
+    envOverrides:
+      - name: SHIPPING_ADDR
+        value: http://shipping:8080
+      - name: EMAIL_ADDR
+        value: http://email-headless:8080
     podAnnotations:
       lab.eks-perf-sec/resilience: a3
   cart:

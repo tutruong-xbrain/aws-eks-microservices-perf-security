@@ -84,6 +84,9 @@ components:
             cpu: 250m
             memory: 32Mi
   checkout:
+    envOverrides:
+      - name: SHIPPING_ADDR
+        value: http://shipping:8080
     resources:
       requests:
         cpu: 100m
