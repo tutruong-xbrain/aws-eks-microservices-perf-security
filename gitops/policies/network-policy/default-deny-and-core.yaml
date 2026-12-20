@@ -40,7 +40,6 @@ spec:
         - {port: 53, protocol: TCP}
         - {port: 80, protocol: TCP}
         - {port: 443, protocol: TCP}
-        - {port: 3000, protocol: TCP}
         - {port: 4317, protocol: TCP}
         - {port: 4318, protocol: TCP}
         - {port: 5432, protocol: TCP}
@@ -49,7 +48,6 @@ spec:
         - {port: 8016, protocol: TCP}
         - {port: 8080, protocol: TCP}
         - {port: 8081, protocol: TCP}
-        - {port: 8089, protocol: TCP}
         - {port: 9090, protocol: TCP}
         - {port: 9092, protocol: TCP}
         - {port: 9093, protocol: TCP}
@@ -100,21 +98,9 @@ spec:
     - to:
         - podSelector: {matchExpressions: [{key: app.kubernetes.io/name, operator: In, values: [flagd]}]}
       ports: [{port: 8013, protocol: TCP}, {port: 8016, protocol: TCP}]
-    - to:
-        - podSelector: {matchExpressions: [{key: app.kubernetes.io/name, operator: In, values: [load-generator]}]}
-      ports: [{port: 8089, protocol: TCP}]
-    - to:
-        - podSelector: {matchExpressions: [{key: app.kubernetes.io/name, operator: In, values: [grafana]}]}
-      ports: [{port: 3000, protocol: TCP}]
-    - to:
-        - podSelector: {matchExpressions: [{key: app.kubernetes.io/name, operator: In, values: [jaeger]}]}
-      ports: [{port: 16686, protocol: TCP}]
-    - to:
-        - podSelector: {matchExpressions: [{key: app.kubernetes.io/name, operator: In, values: [prometheus]}]}
-      ports: [{port: 9090, protocol: TCP}]
   ingress:
     - from:
-        - podSelector: {matchExpressions: [{key: app.kubernetes.io/name, operator: In, values: [opentelemetry-collector, load-generator]}]}
+        - podSelector: {matchExpressions: [{key: app.kubernetes.io/name, operator: In, values: [opentelemetry-collector]}]}
       ports: [{port: 8080, protocol: TCP}]
 ---
 apiVersion: networking.k8s.io/v1
@@ -163,7 +149,7 @@ spec:
   policyTypes: [Ingress]
   ingress:
     - from:
-        - podSelector: {matchExpressions: [{key: app.kubernetes.io/name, operator: In, values: [frontend-proxy, frontend, checkout, cart, recommendation, fraud-detection, product-catalog, payment, ad, email, load-generator]}]}
+        - podSelector: {matchExpressions: [{key: app.kubernetes.io/name, operator: In, values: [frontend-proxy, frontend, checkout, cart, recommendation, fraud-detection, product-catalog, payment, ad, email]}]}
       ports: [{port: 8013, protocol: TCP}, {port: 8016, protocol: TCP}]
 ---
 apiVersion: networking.k8s.io/v1
@@ -479,29 +465,11 @@ spec:
   policyTypes: [Ingress]
   ingress:
     - from:
-        - podSelector: {matchExpressions: [{key: app.kubernetes.io/name, operator: In, values: [opentelemetry-collector, grafana, frontend-proxy]}]}
+        - podSelector: {matchExpressions: [{key: app.kubernetes.io/name, operator: In, values: [opentelemetry-collector, grafana]}]}
       ports: [{port: 9090, protocol: TCP}]
 ---
-apiVersion: networking.k8s.io/v1
-kind: NetworkPolicy
-metadata:
-  name: load-generator
-  namespace: techx-storefront
-spec:
-  podSelector: {matchLabels: {app.kubernetes.io/name: load-generator}}
-  policyTypes: [Ingress, Egress]
-  ingress:
-    - from:
-        - podSelector: {matchExpressions: [{key: app.kubernetes.io/name, operator: In, values: [frontend-proxy]}]}
-      ports: [{port: 8089, protocol: TCP}]
-  egress:
-    - to:
-        - podSelector: {matchExpressions: [{key: app.kubernetes.io/name, operator: In, values: [frontend-proxy]}]}
-      ports: [{port: 8080, protocol: TCP}]
-    - to:
-        - podSelector: {matchExpressions: [{key: app.kubernetes.io/name, operator: In, values: [flagd]}]}
-      ports: [{port: 8013, protocol: TCP}, {port: 8016, protocol: TCP}]
----
+# Grafana and Jaeger are private ops UIs: no Ingress from public frontend-proxy.
+# Operators access them exclusively via IAM-authenticated kubectl port-forward.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -509,11 +477,7 @@ metadata:
   namespace: techx-storefront
 spec:
   podSelector: {matchLabels: {app.kubernetes.io/name: grafana}}
-  policyTypes: [Ingress, Egress]
-  ingress:
-    - from:
-        - podSelector: {matchExpressions: [{key: app.kubernetes.io/name, operator: In, values: [frontend-proxy]}]}
-      ports: [{port: 3000, protocol: TCP}]
+  policyTypes: [Egress]
   egress:
     - to:
         - podSelector: {matchExpressions: [{key: app.kubernetes.io/name, operator: In, values: [prometheus]}]}
@@ -536,7 +500,7 @@ spec:
   policyTypes: [Ingress]
   ingress:
     - from:
-        - podSelector: {matchExpressions: [{key: app.kubernetes.io/name, operator: In, values: [frontend-proxy, grafana]}]}
+        - podSelector: {matchExpressions: [{key: app.kubernetes.io/name, operator: In, values: [grafana]}]}
       ports: [{port: 16686, protocol: TCP}]
     - from:
         - podSelector: {matchExpressions: [{key: app.kubernetes.io/name, operator: In, values: [opentelemetry-collector]}]}

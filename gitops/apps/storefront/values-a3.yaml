@@ -1,20 +1,6 @@
 components:
   load-generator:
-    enabled: true
-    envOverrides:
-      - name: LOCUST_USERS
-        value: "5"
-      - name: LOCUST_SPAWN_RATE
-        value: "1"
-      - name: LOCUST_BROWSER_TRAFFIC_ENABLED
-        value: "false"
-    resources:
-      requests:
-        cpu: 150m
-        memory: 256Mi
-      limits:
-        cpu: 1000m
-        memory: 1536Mi
+    enabled: false
   frontend-proxy:
     podAnnotations:
       lab.eks-perf-sec/resilience: a3
@@ -31,6 +17,8 @@ components:
     podAnnotations:
       lab.eks-perf-sec/resilience: a3
 
+# Keep Grafana and Jaeger running privately inside the cluster (accessed via kubectl port-forward,
+# never exposed through the public frontend-proxy ALB).
 grafana:
   enabled: true
   resources:
