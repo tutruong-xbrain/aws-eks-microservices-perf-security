@@ -62,6 +62,7 @@ variable "ecr_repositories" {
   description = "First-party microservice ECR repository names."
   type        = list(string)
   default = [
+    "frontend-proxy",
     "frontend",
     "checkout",
     "cart",
@@ -115,5 +116,5 @@ variable "enable_cloudtrail" {
 
 variable "enable_waf" {
   type    = bool
-  default = false
+  default = true
 }

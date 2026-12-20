@@ -1,0 +1,141 @@
+name: Supply Chain Build, Sign & Push to Amazon ECR
+
+on:
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: "Immutable image tag to publish into Amazon ECR"
+        required: true
+        default: "2.1.3-a3"
+  push:
+    branches: ["main"]
+    paths:
+      - "services/**"
+      - ".github/workflows/supply-chain-ecr.yml"
+
+permissions:
+  id-token: write
+  contents: read
+  security-events: write
+
+env:
+  AWS_REGION: ${{ vars.AWS_REGION || 'us-east-1' }}
+  ECR_PREFIX: "eks-perf-sec"
+  UPSTREAM_REPO: "ghcr.io/open-telemetry/demo"
+  UPSTREAM_VERSION: "2.1.3"
+
+jobs:
+  build-sign-push-ecr:
+    name: Build, Scan (Trivy), SBOM (CycloneDX), Sign (Cosign) -> ECR
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure AWS credentials via GitHub OIDC (zero static keys)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ECR_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Login to Amazon ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Install Cosign and Trivy
+        uses: sigstore/cosign-installer@v3.8.1
+
+      - name: Install Trivy CLI
+        run: |
+          curl -sfL https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh | sudo sh -s -- -b /usr/local/bin v0.61.0
+          trivy --version
+
+      - name: Build, scan, generate SBOM, push, and Cosign-sign all 15 microservices
+        env:
+          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          IMAGE_TAG: ${{ github.event.inputs.image_tag || format('2.1.3-{0}', github.sha) }}
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts/sbom artifacts/trivy
+          echo "{}" > artifacts/ecr-digests.json
+
+          # 1. Build custom hardened frontend-proxy from source Dockerfile in this repository
+          FP_REPO="${ECR_REGISTRY}/${ECR_PREFIX}/frontend-proxy"
+          FP_TAG="${IMAGE_TAG}"
+          echo "=== Building custom frontend-proxy from services/frontend-proxy/Dockerfile ==="
+          docker build -t "${FP_REPO}:${FP_TAG}" services/frontend-proxy/
+
+          # Scan & generate CycloneDX SBOM for frontend-proxy
+          trivy image --format cyclonedx --output "artifacts/sbom/frontend-proxy.cdx.json" "${FP_REPO}:${FP_TAG}"
+          trivy image --severity HIGH,CRITICAL --format table --output "artifacts/trivy/frontend-proxy.txt" "${FP_REPO}:${FP_TAG}" || true
+
+          # Push immutable image to Amazon ECR (re-use existing digest if immutable tag already pushed)
+          if aws ecr describe-images --repository-name "${ECR_PREFIX}/frontend-proxy" --image-ids imageTag="${FP_TAG}" >/dev/null 2>&1; then
+            FP_DIGEST=$(aws ecr describe-images --repository-name "${ECR_PREFIX}/frontend-proxy" --image-ids imageTag="${FP_TAG}" --query 'imageDetails[0].imageDigest' --output text)
+          else
+            docker push "${FP_REPO}:${FP_TAG}"
+            FP_DIGEST=$(aws ecr describe-images --repository-name "${ECR_PREFIX}/frontend-proxy" --image-ids imageTag="${FP_TAG}" --query 'imageDetails[0].imageDigest' --output text)
+          fi
+
+          # Sign image digest & attach CycloneDX SBOM attestation with Cosign keyless OIDC
+          cosign sign --yes "${FP_REPO}@${FP_DIGEST}"
+          cosign attest --yes --type cyclonedx --predicate "artifacts/sbom/frontend-proxy.cdx.json" "${FP_REPO}@${FP_DIGEST}"
+
+          jq --arg svc "frontend-proxy" --arg tag "${FP_TAG}" --arg digest "${FP_DIGEST}" \
+            '.[$svc] = {tag: $tag, digest: $digest}' artifacts/ecr-digests.json > artifacts/ecr-digests.tmp && mv artifacts/ecr-digests.tmp artifacts/ecr-digests.json
+
+          # 2. Promote, scan, generate SBOM, push, and Cosign-sign the 14 OpenTelemetry Demo microservices
+          SERVICES=(
+            frontend
+            checkout
+            cart
+            product-catalog
+            payment
+            shipping
+            quote
+            currency
+            email
+            recommendation
+            ad
+            accounting
+            fraud-detection
+            image-provider
+          )
+
+          for svc in "${SERVICES[@]}"; do
+            UPSTREAM="${UPSTREAM_REPO}:${UPSTREAM_VERSION}-${svc}"
+            TARGET_REPO="${ECR_REGISTRY}/${ECR_PREFIX}/${svc}"
+            TAG="${UPSTREAM_VERSION}"
+            echo "=== Processing ${svc} (${UPSTREAM}) ==="
+            docker pull "${UPSTREAM}"
+            docker tag "${UPSTREAM}" "${TARGET_REPO}:${TAG}"
+
+            trivy image --format cyclonedx --output "artifacts/sbom/${svc}.cdx.json" "${TARGET_REPO}:${TAG}"
+            trivy image --severity HIGH,CRITICAL --format table --output "artifacts/trivy/${svc}.txt" "${TARGET_REPO}:${TAG}" || true
+
+            if aws ecr describe-images --repository-name "${ECR_PREFIX}/${svc}" --image-ids imageTag="${TAG}" >/dev/null 2>&1; then
+              DIGEST=$(aws ecr describe-images --repository-name "${ECR_PREFIX}/${svc}" --image-ids imageTag="${TAG}" --query 'imageDetails[0].imageDigest' --output text)
+            else
+              docker push "${TARGET_REPO}:${TAG}"
+              DIGEST=$(aws ecr describe-images --repository-name "${ECR_PREFIX}/${svc}" --image-ids imageTag="${TAG}" --query 'imageDetails[0].imageDigest' --output text)
+            fi
+
+            cosign sign --yes "${TARGET_REPO}@${DIGEST}"
+            cosign attest --yes --type cyclonedx --predicate "artifacts/sbom/${svc}.cdx.json" "${TARGET_REPO}@${DIGEST}"
+
+            jq --arg svc "${svc}" --arg tag "${TAG}" --arg digest "${DIGEST}" \
+              '.[$svc] = {tag: $tag, digest: $digest}' artifacts/ecr-digests.json > artifacts/ecr-digests.tmp && mv artifacts/ecr-digests.tmp artifacts/ecr-digests.json
+
+            # Free runner disk space after each service
+            docker rmi "${UPSTREAM}" "${TARGET_REPO}:${TAG}" >/dev/null 2>&1 || true
+          done
+
+          echo "=== Published & Signed 15 Amazon ECR Digests ==="
+          cat artifacts/ecr-digests.json
+
+      - name: Upload CycloneDX SBOMs, Trivy reports, and ECR digest manifest
+        uses: actions/upload-artifact@v4
+        with:
+          name: supply-chain-evidence-${{ github.run_number }}
+          path: artifacts/
+          retention-days: 30
