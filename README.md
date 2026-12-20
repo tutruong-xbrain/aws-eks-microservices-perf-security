@@ -11,7 +11,7 @@ Graduation Project repository — Faculty of Computer Science, Vietnam - Korea U
 This repository provides a reproducible, cost-constrained AWS Cloud-Native platform on **Amazon EKS** engineered to evaluate and improve both **Performance Efficiency** and **Defense-in-Depth Security** for a polyglot e-commerce microservices workload (adapted from the OpenTelemetry Demo / TechX Storefront reference workload).
 
 ### Architecture Highlights
-- **Ephemeral Cost-Controlled Infrastructure (`infra/`):** Modular Terraform provisioning a 2-AZ VPC (`ap-southeast-1a/1b`), a single NAT Gateway, free S3 Gateway endpoint, Amazon EKS with AWS VPC CNI eBPF NetworkPolicy enabled, least-privilege IAM/IRSA & GitHub OIDC, immutable Amazon ECR repositories, and AWS Budgets threshold alerts.
+- **Ephemeral Cost-Controlled Infrastructure (`infra/`):** Modular Terraform provisioning a 2-AZ VPC (`us-east-1a/1b`), a single NAT Gateway, free S3 Gateway endpoint, Amazon EKS with AWS VPC CNI eBPF NetworkPolicy enabled, least-privilege IAM/IRSA & GitHub OIDC, immutable Amazon ECR repositories, and AWS Budgets threshold alerts.
 - **Controlled Incremental Optimization (`gitops/apps/storefront/`):** Four isolated overlays (`values-a0.yaml` through `values-a3.yaml`) covering Baseline (A0), Empirical Resource Right-Sizing (A1), Horizontal Pod Autoscaling (A2), and Karpenter Spot elasticity + headless gRPC `round_robin` load balancing + Envoy overload protection (A3).
 - **Four-Layer Security (`gitops/policies/`, `.github/workflows/`):** Shift-left CI gates (Gitleaks, Semgrep, Trivy IaC/CVE, CycloneDX SBOM, Cosign OIDC keyless signing), Kubernetes admission control (Pod Security Admission Restricted + `ValidatingAdmissionPolicy` CEL + Kyverno), runtime hardening, and `default-deny-all` eBPF NetworkPolicies.
 - **Reproducible Benchmarking & Evidence Export (`loadtest/`, `security-tests/`):** Off-cluster Docker Locust runner and automated Positive/Negative security suite exporting all evidence locally prior to `terraform destroy`.
@@ -44,7 +44,7 @@ aws-eks-microservices-perf-security/
    cd infra
    terraform init
    terraform apply
-   aws eks update-kubeconfig --region ap-southeast-1 --name eks-perf-sec-lab
+   aws eks update-kubeconfig --region us-east-1 --name eks-perf-sec-lab
    ```
 3. **Run external Locust benchmark & export evidence (example: A0 @ 100 users):**
    ```powershell

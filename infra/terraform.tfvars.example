@@ -1,7 +1,7 @@
 # Copy to terraform.tfvars (gitignored) and supply your own values before terraform apply.
 project_name       = "eks-perf-sec"
 environment        = "lab"
-region             = "ap-southeast-1"
-github_repository  = "<your-github-username>/aws-eks-microservices-perf-security"
+region             = "us-east-1"
+github_repository  = "tutruong-xbrain/aws-eks-microservices-perf-security"
 monthly_budget_usd = 50
 budget_alert_email = "you@example.com"

@@ -13,7 +13,7 @@ variable "environment" {
 variable "region" {
   description = "AWS region for the experimental testbed."
   type        = string
-  default     = "ap-southeast-1"
+  default     = "us-east-1"
 }
 
 variable "vpc_cidr" {
@@ -25,7 +25,7 @@ variable "vpc_cidr" {
 variable "azs" {
   description = "Two Availability Zones for cost-constrained multi-AZ EKS scheduling."
   type        = list(string)
-  default     = ["ap-southeast-1a", "ap-southeast-1b"]
+  default     = ["us-east-1a", "us-east-1b"]
 }
 
 variable "public_subnet_cidrs" {
