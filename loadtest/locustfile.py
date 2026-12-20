@@ -96,7 +96,7 @@ class StorefrontUser(HttpUser):
 
     @task(2)
     def add_to_cart(self, user_id=""):
-        uid = user_id or str(uuid.uuid1())
+        uid = user_id or str(uuid.uuid4())
         product = random.choice(PRODUCTS)
         qty = random.choice([1, 2, 3, 4, 5, 10])
         self.client.get(f"/api/products/{product}", name="/api/products/[id]")
@@ -108,7 +108,7 @@ class StorefrontUser(HttpUser):
 
     @task(1)
     def checkout_single(self):
-        uid = str(uuid.uuid1())
+        uid = str(uuid.uuid4())
         self.add_to_cart(user_id=uid)
         payload = dict(random.choice(PEOPLE))
         payload["userId"] = uid
@@ -116,7 +116,7 @@ class StorefrontUser(HttpUser):
 
     @task(1)
     def checkout_multi(self):
-        uid = str(uuid.uuid1())
+        uid = str(uuid.uuid4())
         for _ in range(random.choice([2, 3, 4])):
             self.add_to_cart(user_id=uid)
         payload = dict(random.choice(PEOPLE))
