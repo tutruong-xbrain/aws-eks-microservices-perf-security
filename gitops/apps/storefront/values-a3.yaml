@@ -1,4 +1,18 @@
 components:
+  load-generator:
+    enabled: true
+    envOverrides:
+      - name: LOCUST_USERS
+        value: "5"
+      - name: LOCUST_SPAWN_RATE
+        value: "1"
+    resources:
+      requests:
+        cpu: 100m
+        memory: 256Mi
+      limits:
+        cpu: 600m
+        memory: 1024Mi
   frontend-proxy:
     podAnnotations:
       lab.eks-perf-sec/resilience: a3
@@ -14,3 +28,34 @@ components:
   product-catalog:
     podAnnotations:
       lab.eks-perf-sec/resilience: a3
+
+grafana:
+  enabled: true
+  resources:
+    requests:
+      cpu: 100m
+      memory: 192Mi
+    limits:
+      cpu: 400m
+      memory: 384Mi
+
+jaeger:
+  enabled: true
+  allInOne:
+    resources:
+      requests:
+        cpu: 80m
+        memory: 200Mi
+      limits:
+        cpu: 400m
+        memory: 512Mi
+
+opentelemetry-collector:
+  config:
+    service:
+      pipelines:
+        traces:
+          exporters:
+            - otlp
+            - spanmetrics
+            - debug
