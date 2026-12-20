@@ -42,13 +42,11 @@ jobs:
         id: login-ecr
         uses: aws-actions/amazon-ecr-login@v2
 
-      - name: Install Cosign and Trivy
+      - name: Install Cosign
         uses: sigstore/cosign-installer@v3.8.1
 
-      - name: Install Trivy CLI
-        run: |
-          curl -sfL https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh | sudo sh -s -- -b /usr/local/bin v0.61.0
-          trivy --version
+      - name: Pull Trivy container image
+        run: docker pull aquasec/trivy:latest
 
       - name: Build, scan, generate SBOM, push, and Cosign-sign all 15 microservices
         env:
@@ -59,17 +57,23 @@ jobs:
           mkdir -p artifacts/sbom artifacts/trivy
           echo "{}" > artifacts/ecr-digests.json
 
+          run_trivy() {
+            docker run --rm \
+              -v /var/run/docker.sock:/var/run/docker.sock \
+              -v "$PWD:/work" -w /work \
+              -v /tmp/trivy-cache:/root/.cache/ \
+              aquasec/trivy:latest "$@"
+          }
+
           # 1. Build custom hardened frontend-proxy from source Dockerfile in this repository
           FP_REPO="${ECR_REGISTRY}/${ECR_PREFIX}/frontend-proxy"
           FP_TAG="${IMAGE_TAG}"
           echo "=== Building custom frontend-proxy from services/frontend-proxy/Dockerfile ==="
           docker build -t "${FP_REPO}:${FP_TAG}" services/frontend-proxy/
 
-          # Scan & generate CycloneDX SBOM for frontend-proxy
-          trivy image --format cyclonedx --output "artifacts/sbom/frontend-proxy.cdx.json" "${FP_REPO}:${FP_TAG}"
-          trivy image --severity HIGH,CRITICAL --format table --output "artifacts/trivy/frontend-proxy.txt" "${FP_REPO}:${FP_TAG}" || true
+          run_trivy image --format cyclonedx --output "artifacts/sbom/frontend-proxy.cdx.json" "${FP_REPO}:${FP_TAG}"
+          run_trivy image --severity HIGH,CRITICAL --format table --output "artifacts/trivy/frontend-proxy.txt" "${FP_REPO}:${FP_TAG}" || true
 
-          # Push immutable image to Amazon ECR (re-use existing digest if immutable tag already pushed)
           if aws ecr describe-images --repository-name "${ECR_PREFIX}/frontend-proxy" --image-ids imageTag="${FP_TAG}" >/dev/null 2>&1; then
             FP_DIGEST=$(aws ecr describe-images --repository-name "${ECR_PREFIX}/frontend-proxy" --image-ids imageTag="${FP_TAG}" --query 'imageDetails[0].imageDigest' --output text)
           else
@@ -77,7 +81,6 @@ jobs:
             FP_DIGEST=$(aws ecr describe-images --repository-name "${ECR_PREFIX}/frontend-proxy" --image-ids imageTag="${FP_TAG}" --query 'imageDetails[0].imageDigest' --output text)
           fi
 
-          # Sign image digest & attach CycloneDX SBOM attestation with Cosign keyless OIDC
           cosign sign --yes "${FP_REPO}@${FP_DIGEST}"
           cosign attest --yes --type cyclonedx --predicate "artifacts/sbom/frontend-proxy.cdx.json" "${FP_REPO}@${FP_DIGEST}"
 
@@ -110,8 +113,8 @@ jobs:
             docker pull "${UPSTREAM}"
             docker tag "${UPSTREAM}" "${TARGET_REPO}:${TAG}"
 
-            trivy image --format cyclonedx --output "artifacts/sbom/${svc}.cdx.json" "${TARGET_REPO}:${TAG}"
-            trivy image --severity HIGH,CRITICAL --format table --output "artifacts/trivy/${svc}.txt" "${TARGET_REPO}:${TAG}" || true
+            run_trivy image --format cyclonedx --output "artifacts/sbom/${svc}.cdx.json" "${TARGET_REPO}:${TAG}"
+            run_trivy image --severity HIGH,CRITICAL --format table --output "artifacts/trivy/${svc}.txt" "${TARGET_REPO}:${TAG}" || true
 
             if aws ecr describe-images --repository-name "${ECR_PREFIX}/${svc}" --image-ids imageTag="${TAG}" >/dev/null 2>&1; then
               DIGEST=$(aws ecr describe-images --repository-name "${ECR_PREFIX}/${svc}" --image-ids imageTag="${TAG}" --query 'imageDetails[0].imageDigest' --output text)
@@ -126,7 +129,6 @@ jobs:
             jq --arg svc "${svc}" --arg tag "${TAG}" --arg digest "${DIGEST}" \
               '.[$svc] = {tag: $tag, digest: $digest}' artifacts/ecr-digests.json > artifacts/ecr-digests.tmp && mv artifacts/ecr-digests.tmp artifacts/ecr-digests.json
 
-            # Free runner disk space after each service
             docker rmi "${UPSTREAM}" "${TARGET_REPO}:${TAG}" >/dev/null 2>&1 || true
           done
 
