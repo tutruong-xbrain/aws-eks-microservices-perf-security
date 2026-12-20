@@ -27,3 +27,16 @@ output "ecr_repository_urls" {
   description = "Map of service names to Amazon ECR repository URLs."
   value       = module.ecr.repository_urls
 }
+output "karpenter_node_role_name" { value = module.karpenter.node_iam_role_name }
+
+output "karpenter_queue_name" { value = module.karpenter.queue_name }
+
+output "ebs_csi_role_arn" { value = aws_iam_role.controller["ebs"].arn }
+
+output "alb_controller_role_arn" { value = aws_iam_role.controller["alb"].arn }
+
+output "waf_web_acl_arn" { value = one(aws_wafv2_web_acl.storefront[*].arn) }
+
+output "cloudtrail_bucket_name" { value = one(aws_s3_bucket.audit[*].id) }
+
+output "region" { value = var.region }

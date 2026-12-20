@@ -38,7 +38,7 @@ PRODUCTS = [
 ]
 
 DEFAULT_PERSON = {
-    "email": "benchmark-user@example.com",
+    "email": "you@example.com",
     "address": {
         "streetAddress": "123 Cloud Native Way",
         "city": "Da Nang",

@@ -1,16 +1,27 @@
+# Apply after A1 or later. Legacy demo images need a restricted PSA audit first.
 apiVersion: v1
 kind: Namespace
 metadata:
   name: techx-storefront
   labels:
-    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/enforce: baseline
     pod-security.kubernetes.io/audit: restricted
     pod-security.kubernetes.io/warn: restricted
+    security.eks-perf-sec/resources: "enforce"
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: storefront-security
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    security.eks-perf-sec/resources: "enforce"
+    security.eks-perf-sec/digest-pinning: "enforce"
 ---
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicy
 metadata:
-  name: disallow-latest-and-require-limits
+  name: require-resource-limits-and-no-latest
 spec:
   failurePolicy: Fail
   matchConstraints:
@@ -19,20 +30,59 @@ spec:
         apiVersions: ["v1"]
         operations: ["CREATE", "UPDATE"]
         resources: ["pods"]
+  variables:
+    - name: allContainers
+      expression: "object.spec.containers + (has(object.spec.initContainers) ? object.spec.initContainers : [])"
   validations:
-    - expression: "object.spec.containers.all(c, !c.image.endsWith(':latest') && c.image.contains('@sha256:'))"
-      message: "All container images must be pinned to immutable @sha256 digests and must not use :latest."
-    - expression: "object.spec.containers.all(c, has(c.resources) && has(c.resources.limits) && has(c.resources.limits.cpu) && has(c.resources.limits.memory))"
-      message: "All containers must define explicit CPU and memory limits."
+    - expression: >-
+        variables.allContainers.all(c,
+          c.image.matches('(:[^/:@]+|@sha256:[0-9a-f]{64})$') &&
+          !c.image.matches(':latest(@.*)?$'))
+      message: Explicit non-latest image tags or digests are required.
+    - expression: >-
+        variables.allContainers.all(c, has(c.resources) && has(c.resources.limits) &&
+          'cpu' in c.resources.limits && 'memory' in c.resources.limits)
+      message: CPU and memory limits are required.
 ---
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicyBinding
 metadata:
-  name: disallow-latest-and-require-limits-binding
+  name: require-resource-limits-and-no-latest
 spec:
-  policyName: disallow-latest-and-require-limits
-  validationActions: ["Deny"]
+  policyName: require-resource-limits-and-no-latest
+  validationActions: [Deny]
   matchResources:
     namespaceSelector:
       matchLabels:
-        kubernetes.io/metadata.name: techx-storefront
+        security.eks-perf-sec/resources: "enforce"
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: require-digest-pinning
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["pods"]
+  variables:
+    - name: allContainers
+      expression: "object.spec.containers + (has(object.spec.initContainers) ? object.spec.initContainers : [])"
+  validations:
+    - expression: "variables.allContainers.all(c, c.image.matches('@sha256:[0-9a-f]{64}$'))"
+      message: SHA256 image digest required.
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: require-digest-pinning
+spec:
+  policyName: require-digest-pinning
+  validationActions: [Deny]
+  matchResources:
+    namespaceSelector:
+      matchLabels:
+        security.eks-perf-sec/digest-pinning: "enforce"

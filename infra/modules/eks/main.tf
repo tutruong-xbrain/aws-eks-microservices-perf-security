@@ -13,12 +13,18 @@ module "eks" {
   enable_cluster_creator_admin_permissions = true
   enable_irsa                              = true
 
+  cluster_endpoint_public_access_cidrs   = var.cluster_endpoint_public_access_cidrs
+  cluster_enabled_log_types              = ["api", "audit", "authenticator"]
+  cloudwatch_log_group_retention_in_days = 7
   cluster_addons = {
-    coredns = { most_recent = true }
-    kube-proxy = { most_recent = true }
+    eks-pod-identity-agent = { most_recent = true, before_compute = true }
+    coredns                = { most_recent = true }
+    kube-proxy             = { most_recent = true }
     vpc-cni = {
-      most_recent = true
+      before_compute = true
+      most_recent    = true
       configuration_values = jsonencode({
+        env                 = { ENABLE_PREFIX_DELEGATION = "true", WARM_PREFIX_TARGET = "1" }
         enableNetworkPolicy = "true"
       })
     }
@@ -27,9 +33,18 @@ module "eks" {
 
   eks_managed_node_groups = {
     baseline = {
+      ami_type = "AL2023_x86_64_STANDARD"
+      cloudinit_pre_nodeadm = [{
+        content_type = "application/node.eks.aws"
+        content = yamlencode({
+          apiVersion = "node.eks.aws/v1alpha1"
+          kind       = "NodeConfig"
+          spec       = { kubelet = { config = { maxPods = 100 } } }
+        })
+      }]
       instance_types = var.baseline_instance_types
       min_size       = var.baseline_desired_size
-      max_size       = var.baseline_desired_size + 2
+      max_size       = 4
       desired_size   = var.baseline_desired_size
       capacity_type  = "ON_DEMAND"
     }
@@ -51,3 +66,4 @@ output "cluster_name" { value = module.eks.cluster_name }
 output "cluster_endpoint" { value = module.eks.cluster_endpoint }
 output "oidc_provider_arn" { value = module.eks.oidc_provider_arn }
 output "oidc_provider_url" { value = module.eks.oidc_provider }
+variable "cluster_endpoint_public_access_cidrs" { type = list(string) }

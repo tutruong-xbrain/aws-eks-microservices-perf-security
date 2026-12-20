@@ -1,29 +1,16 @@
-# Configuration A3 — Full Optimization
-# - Builds on A2 (Right-Sizing + HPA)
-# - Enables Karpenter Spot/On-Demand node elasticity
-# - Switches backend gRPC services to Headless + client-side round_robin (eliminates VIP pinning)
-# - Enables Envoy priority-aware overload shedding (HTTP 429 on browse to protect checkout/cart)
-
-global:
-  configProfile: a3-full-optimized
-
-autoscaling:
-  enabled: true
-  karpenterSpotEnabled: true
-  scaleDownStabilizationSeconds: 300
-  targets:
-    frontend:        { minReplicas: 2, maxReplicas: 12, targetCPUUtilizationPercentage: 65 }
-    frontend-proxy:  { minReplicas: 2, maxReplicas: 10, targetCPUUtilizationPercentage: 65 }
-    checkout:        { minReplicas: 2, maxReplicas: 10, targetCPUUtilizationPercentage: 65 }
-    cart:            { minReplicas: 2, maxReplicas: 8,  targetCPUUtilizationPercentage: 65 }
-    product-catalog: { minReplicas: 2, maxReplicas: 10, targetCPUUtilizationPercentage: 65 }
-    product-reviews: { minReplicas: 2, maxReplicas: 8,  targetCPUUtilizationPercentage: 65 }
-    email:           { minReplicas: 2, maxReplicas: 8,  targetCPUUtilizationPercentage: 60 }
-
-trafficBalancing:
-  headlessGrpc: true
-  grpcLoadBalancingPolicy: round_robin
-  grpcDeadlineMs: 1200
-  overloadShedding: true
-  browseMaxConcurrentRequests: 250
-  checkoutPriorityProtected: true
+components:
+  frontend-proxy:
+    podAnnotations:
+      lab.eks-perf-sec/resilience: a3
+  frontend:
+    podAnnotations:
+      lab.eks-perf-sec/resilience: a3
+  checkout:
+    podAnnotations:
+      lab.eks-perf-sec/resilience: a3
+  cart:
+    podAnnotations:
+      lab.eks-perf-sec/resilience: a3
+  product-catalog:
+    podAnnotations:
+      lab.eks-perf-sec/resilience: a3

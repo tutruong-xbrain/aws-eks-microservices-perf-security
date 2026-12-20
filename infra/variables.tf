@@ -37,19 +37,19 @@ variable "public_subnet_cidrs" {
 variable "private_subnet_cidrs" {
   description = "Private subnet CIDRs matching var.azs."
   type        = list(string)
-  default     = ["10.20.10.0/24", "10.20.11.0/24"]
+  default     = ["10.20.16.0/20", "10.20.32.0/20"]
 }
 
 variable "cluster_version" {
   description = "Amazon EKS Kubernetes control plane version."
   type        = string
-  default     = "1.32"
+  default     = "1.37"
 }
 
 variable "baseline_instance_types" {
   description = "EC2 instance types for the baseline managed node group."
   type        = list(string)
-  default     = ["t3.large"]
+  default     = ["m7i-flex.large"]
 }
 
 variable "baseline_desired_size" {
@@ -93,5 +93,27 @@ variable "monthly_budget_usd" {
 
 variable "budget_alert_email" {
   description = "Email address receiving AWS Budgets threshold notifications."
+  sensitive   = true
   type        = string
+}
+
+variable "cluster_endpoint_public_access_cidrs" {
+  type        = list(string)
+  default     = ["0.0.0.0/0"]
+  description = "Restrict the public API to trusted operator CIDRs before deployment."
+}
+
+variable "create_github_oidc_provider" {
+  type    = bool
+  default = true
+}
+
+variable "enable_cloudtrail" {
+  type    = bool
+  default = true
+}
+
+variable "enable_waf" {
+  type    = bool
+  default = false
 }

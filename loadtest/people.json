@@ -1,6 +1,6 @@
 [
     {
-        "email": "larry_sergei@example.com",
+        "email": "you@example.com",
         "address": {
             "streetAddress": "1600 Amphitheatre Parkway",
             "zipCode": "94043",
@@ -17,7 +17,7 @@
         }
     },
     {
-        "email": "bill@example.com",
+        "email": "you@example.com",
         "address": {
             "streetAddress": "One Microsoft Way",
             "zipCode": "98052",
@@ -34,7 +34,7 @@
         }
     },
     {
-        "email": "steve@example.com",
+        "email": "you@example.com",
         "address": {
             "streetAddress": "One Apple Park Way",
             "zipCode": "95014",
@@ -51,7 +51,7 @@
         }
     },
     {
-        "email": "mark@example.com",
+        "email": "you@example.com",
         "address": {
             "streetAddress": "1 Hacker Way",
             "zipCode": "94025",
@@ -68,7 +68,7 @@
         }
     },
     {
-        "email": "jeff@example.com",
+        "email": "you@example.com",
         "address": {
             "streetAddress": "410 Terry Ave N",
             "zipCode": "98109",
@@ -85,7 +85,7 @@
         }
     },
     {
-        "email": "reed@example.com",
+        "email": "you@example.com",
         "address": {
             "streetAddress": "100 Winchester Circle",
             "zipCode": "95032",
@@ -102,7 +102,7 @@
         }
     },
     {
-        "email": "tobias@example.com",
+        "email": "you@example.com",
         "address": {
             "streetAddress": "150 Elgin St",
             "zipCode": "K2P1L4",
@@ -119,7 +119,7 @@
         }
     },
     {
-        "email": "jack@example.com",
+        "email": "you@example.com",
         "address": {
             "streetAddress": "1355 Market St",
             "zipCode": "94103",
@@ -136,7 +136,7 @@
         }
     },
     {
-        "email": "moore@example.com",
+        "email": "you@example.com",
         "address": {
             "streetAddress": "2200 Mission College Blvd",
             "zipCode": "95054",

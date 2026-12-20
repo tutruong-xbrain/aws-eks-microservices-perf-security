@@ -1,61 +1,275 @@
-# Configuration A1 — Empirical Resource Right-Sizing
-# - Adds measured CPU/memory requests & limits based on A0 profiling
-# - Eliminates OOMKilled restarts and hot-path CFS CPU throttling
-# - Still runs without HPA and on fixed baseline worker nodes
-
-global:
-  configProfile: a1-rightsized
-
-autoscaling:
-  enabled: false
-
-trafficBalancing:
-  headlessGrpc: false
-  overloadShedding: false
-
+default:
+  replicas: 1
 components:
-  frontend:
-    replicas: 2
+  load-generator:
+    enabled: false
+  flagd:
+    sidecarContainers: []
     resources:
-      requests: { cpu: 200m, memory: 256Mi }
-      limits:   { cpu: 600m, memory: 512Mi }
-  frontend-proxy:
-    replicas: 2
-    resources:
-      requests: { cpu: 150m, memory: 128Mi }
-      limits:   { cpu: 500m, memory: 256Mi }
-  checkout:
-    replicas: 2
-    resources:
-      requests: { cpu: 150m, memory: 128Mi }
-      limits:   { cpu: 500m, memory: 256Mi }
-  cart:
-    replicas: 2
-    resources:
-      requests: { cpu: 150m, memory: 128Mi }
-      limits:   { cpu: 500m, memory: 256Mi }
-  product-catalog:
-    replicas: 2
-    resources:
-      requests: { cpu: 100m, memory: 64Mi }
-      limits:   { cpu: 400m, memory: 192Mi }
-  email:
-    replicas: 1
-    resources:
-      requests: { cpu: 75m, memory: 96Mi }
-      limits:   { cpu: 600m, memory: 256Mi }
+      requests:
+        cpu: 40m
+        memory: 75Mi
+      limits:
+        cpu: 250m
+        memory: 150Mi
+    initContainers:
+      - name: init-config
+        image: busybox:1.37.0
+        command:
+          - sh
+          - -c
+          - cp /config-ro/demo.flagd.json /config-rw/demo.flagd.json && cat /config-rw/demo.flagd.json
+        volumeMounts:
+          - mountPath: /config-ro
+            name: config-ro
+          - mountPath: /config-rw
+            name: config-rw
+        resources:
+          requests:
+            cpu: 5m
+            memory: 8Mi
+          limits:
+            cpu: 250m
+            memory: 32Mi
   accounting:
-    replicas: 1
     resources:
-      requests: { cpu: 150m, memory: 192Mi }
-      limits:   { cpu: 600m, memory: 384Mi }
-  recommendation:
-    replicas: 1
-    resources:
-      requests: { cpu: 150m, memory: 96Mi }
-      limits:   { cpu: 700m, memory: 256Mi }
+      requests:
+        cpu: 40m
+        memory: 120Mi
+      limits:
+        cpu: 250m
+        memory: 240Mi
+    initContainers:
+      - name: wait-for-kafka
+        image: busybox:1.37.0
+        command:
+          - sh
+          - -c
+          - until nc -z -v -w30 kafka 9092; do echo waiting for kafka; sleep 2; done;
+        resources:
+          requests:
+            cpu: 5m
+            memory: 8Mi
+          limits:
+            cpu: 250m
+            memory: 32Mi
   ad:
-    replicas: 1
     resources:
-      requests: { cpu: 30m, memory: 192Mi }
-      limits:   { cpu: 200m, memory: 384Mi }
+      requests:
+        cpu: 70m
+        memory: 300Mi
+      limits:
+        cpu: 350m
+        memory: 600Mi
+  cart:
+    resources:
+      requests:
+        cpu: 75m
+        memory: 160Mi
+      limits:
+        cpu: 375m
+        memory: 320Mi
+    initContainers:
+      - name: wait-for-valkey-cart
+        image: busybox:1.37.0
+        command:
+          - sh
+          - -c
+          - until nc -z -v -w30 valkey-cart 6379; do echo waiting for valkey-cart; sleep 2; done;
+        resources:
+          requests:
+            cpu: 5m
+            memory: 8Mi
+          limits:
+            cpu: 250m
+            memory: 32Mi
+  checkout:
+    resources:
+      requests:
+        cpu: 100m
+        memory: 32Mi
+      limits:
+        cpu: 500m
+        memory: 96Mi
+    initContainers:
+      - name: wait-for-kafka
+        image: busybox:1.37.0
+        command:
+          - sh
+          - -c
+          - until nc -z -v -w30 kafka 9092; do echo waiting for kafka; sleep 2; done;
+        resources:
+          requests:
+            cpu: 5m
+            memory: 8Mi
+          limits:
+            cpu: 250m
+            memory: 32Mi
+  currency:
+    resources:
+      requests:
+        cpu: 40m
+        memory: 32Mi
+      limits:
+        cpu: 250m
+        memory: 96Mi
+  email:
+    resources:
+      requests:
+        cpu: 40m
+        memory: 100Mi
+      limits:
+        cpu: 250m
+        memory: 200Mi
+  fraud-detection:
+    resources:
+      requests:
+        cpu: 70m
+        memory: 300Mi
+      limits:
+        cpu: 350m
+        memory: 600Mi
+    initContainers:
+      - name: wait-for-kafka
+        image: busybox:1.37.0
+        command:
+          - sh
+          - -c
+          - until nc -z -v -w30 kafka 9092; do echo waiting for kafka; sleep 2; done;
+        resources:
+          requests:
+            cpu: 5m
+            memory: 8Mi
+          limits:
+            cpu: 250m
+            memory: 32Mi
+  frontend:
+    resources:
+      requests:
+        cpu: 150m
+        memory: 250Mi
+      limits:
+        cpu: 750m
+        memory: 500Mi
+  frontend-proxy:
+    resources:
+      requests:
+        cpu: 100m
+        memory: 65Mi
+      limits:
+        cpu: 500m
+        memory: 130Mi
+  image-provider:
+    resources:
+      requests:
+        cpu: 40m
+        memory: 50Mi
+      limits:
+        cpu: 250m
+        memory: 100Mi
+  payment:
+    resources:
+      requests:
+        cpu: 40m
+        memory: 120Mi
+      limits:
+        cpu: 250m
+        memory: 240Mi
+  product-catalog:
+    resources:
+      requests:
+        cpu: 75m
+        memory: 32Mi
+      limits:
+        cpu: 375m
+        memory: 96Mi
+  quote:
+    resources:
+      requests:
+        cpu: 40m
+        memory: 40Mi
+      limits:
+        cpu: 250m
+        memory: 96Mi
+  recommendation:
+    resources:
+      requests:
+        cpu: 40m
+        memory: 500Mi
+      limits:
+        cpu: 250m
+        memory: 1000Mi
+  shipping:
+    resources:
+      requests:
+        cpu: 40m
+        memory: 32Mi
+      limits:
+        cpu: 250m
+        memory: 96Mi
+  kafka:
+    resources:
+      requests:
+        cpu: 150m
+        memory: 600Mi
+      limits:
+        cpu: 750m
+        memory: 1200Mi
+  postgresql:
+    resources:
+      requests:
+        cpu: 40m
+        memory: 100Mi
+      limits:
+        cpu: 250m
+        memory: 200Mi
+  valkey-cart:
+    resources:
+      requests:
+        cpu: 40m
+        memory: 32Mi
+      limits:
+        cpu: 250m
+        memory: 96Mi
+grafana:
+  enabled: false
+opensearch:
+  enabled: false
+jaeger:
+  enabled: false
+opentelemetry-collector:
+  presets:
+    kubernetesAttributes:
+      enabled: false
+  config:
+    service:
+      pipelines:
+        logs:
+          exporters:
+            - debug
+        traces:
+          exporters:
+            - spanmetrics
+            - debug
+  resources:
+    requests:
+      cpu: 120m
+      memory: 200Mi
+    limits:
+      cpu: 600m
+      memory: 512Mi
+prometheus:
+  serverFiles:
+    prometheus.yml:
+      scrape_configs:
+        - job_name: prometheus
+          static_configs:
+            - targets: [localhost:9090]
+  server:
+    resources:
+      requests:
+        cpu: 100m
+        memory: 300Mi
+      limits:
+        cpu: 500m
+        memory: 600Mi

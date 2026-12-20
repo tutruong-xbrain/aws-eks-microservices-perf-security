@@ -1,54 +1,34 @@
-# Configuration A0 — Unoptimized Baseline
-# - No CPU/Memory requests or limits on application containers
-# - No Horizontal Pod Autoscaler (HPA)
-# - Fixed baseline worker node group (no Karpenter Spot scaling)
-# - Standard ClusterIP service routing (no headless gRPC round-robin)
-# - In-cluster PostgreSQL, Valkey, and Apache Kafka enabled
-
-global:
-  configProfile: a0-baseline
-
-autoscaling:
-  enabled: false
-
-trafficBalancing:
-  headlessGrpc: false
-  overloadShedding: false
-
-datastores:
-  inCluster:
-    postgresql:
-      enabled: true
-    valkey:
-      enabled: true
-    kafka:
-      enabled: true
-
+default:
+  replicas: 1
 components:
-  frontend:
-    replicas: 2
-    resources: {}
-  frontend-proxy:
-    replicas: 2
-    resources: {}
-  checkout:
-    replicas: 2
-    resources: {}
-  cart:
-    replicas: 2
-    resources: {}
-  product-catalog:
-    replicas: 2
-    resources: {}
-  email:
-    replicas: 1
-    resources: {}
-  accounting:
-    replicas: 1
-    resources: {}
-  recommendation:
-    replicas: 1
-    resources: {}
-  ad:
-    replicas: 1
-    resources: {}
+  load-generator:
+    enabled: false
+  flagd:
+    sidecarContainers: []
+grafana:
+  enabled: false
+opensearch:
+  enabled: false
+jaeger:
+  enabled: false
+opentelemetry-collector:
+  presets:
+    kubernetesAttributes:
+      enabled: false
+  config:
+    service:
+      pipelines:
+        logs:
+          exporters:
+            - debug
+        traces:
+          exporters:
+            - spanmetrics
+            - debug
+prometheus:
+  serverFiles:
+    prometheus.yml:
+      scrape_configs:
+        - job_name: prometheus
+          static_configs:
+            - targets: [localhost:9090]

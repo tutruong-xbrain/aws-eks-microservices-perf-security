@@ -3,6 +3,7 @@ data "aws_partition" "current" {}
 
 # GitHub OIDC provider for keyless CI authentication (no static AWS keys).
 resource "aws_iam_openid_connect_provider" "github" {
+  count           = var.create_github_oidc_provider ? 1 : 0
   url             = "https://token.actions.githubusercontent.com"
   client_id_list  = ["sts.amazonaws.com"]
   thumbprint_list = ["6938fd4d98bab03faadb97b34396831e3780aea1"]
@@ -13,7 +14,7 @@ data "aws_iam_policy_document" "github_actions_assume" {
     actions = ["sts:AssumeRoleWithWebIdentity"]
     principals {
       type        = "Federated"
-      identifiers = [aws_iam_openid_connect_provider.github.arn]
+      identifiers = [var.create_github_oidc_provider ? aws_iam_openid_connect_provider.github[0].arn : data.aws_iam_openid_connect_provider.github[0].arn]
     }
     condition {
       test     = "StringEquals"
@@ -66,3 +67,12 @@ variable "oidc_provider_url" { type = string }
 variable "github_repository" { type = string }
 
 output "github_actions_role_arn" { value = aws_iam_role.github_actions_ecr.arn }
+variable "create_github_oidc_provider" {
+  type    = bool
+  default = true
+}
+
+data "aws_iam_openid_connect_provider" "github" {
+  count = var.create_github_oidc_provider ? 0 : 1
+  url   = "https://token.actions.githubusercontent.com"
+}

@@ -1,59 +1,444 @@
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: default-deny-all
+  name: default-deny
   namespace: techx-storefront
 spec:
   podSelector: {}
-  policyTypes:
-    - Ingress
-    - Egress
+  policyTypes: [Ingress, Egress]
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: allow-dns-and-otel-egress
+  name: dns-and-telemetry
   namespace: techx-storefront
 spec:
   podSelector: {}
-  policyTypes:
-    - Egress
+  policyTypes: [Egress]
   egress:
     - to:
         - namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: kube-system
-      ports:
-        - protocol: UDP
-          port: 53
-        - protocol: TCP
-          port: 53
+            matchLabels: {kubernetes.io/metadata.name: kube-system}
+          podSelector:
+            matchLabels: {k8s-app: kube-dns}
+      ports: [{port: 53, protocol: UDP}, {port: 53, protocol: TCP}]
     - to:
+        - podSelector:
+            matchLabels: {app.kubernetes.io/name: opentelemetry-collector}
         - namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: observability
-      ports:
-        - protocol: TCP
-          port: 4317
-        - protocol: TCP
-          port: 4318
+            matchLabels: {kubernetes.io/metadata.name: observability}
+          podSelector:
+            matchLabels: {app.kubernetes.io/name: opentelemetry-collector}
+      ports: [{port: 4317}, {port: 4318}]
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: allow-checkout-to-payment
+  name: collector-ingress
   namespace: techx-storefront
 spec:
-  podSelector:
-    matchLabels:
-      app.kubernetes.io/component: payment
-  policyTypes:
-    - Ingress
+  podSelector: {matchLabels: {app.kubernetes.io/name: opentelemetry-collector}}
+  policyTypes: [Ingress]
   ingress:
     - from:
-        - podSelector:
-            matchLabels:
-              app.kubernetes.io/component: checkout
-      ports:
-        - protocol: TCP
-          port: 8080
+        - podSelector: {}
+      ports: [{port: 4317}, {port: 4318}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: alb-to-proxy
+  namespace: techx-storefront
+spec:
+  podSelector: {matchLabels: {app.kubernetes.io/name: frontend-proxy}}
+  policyTypes: [Ingress]
+  ingress:
+    # IP targets receive traffic from ALB nodes in the two public subnets.
+    - from:
+        - ipBlock: {cidr: 10.20.0.0/23}
+      ports: [{port: 8080}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: frontend-proxy
+  namespace: techx-storefront
+spec:
+  podSelector: {matchLabels: {app.kubernetes.io/name: frontend-proxy}}
+  policyTypes: [Egress, Ingress]
+  egress:
+    - to:
+        - podSelector: {matchExpressions: [{key: app.kubernetes.io/name, operator: In, values: [frontend]}]}
+      ports: [{port: 8080, protocol: TCP}]
+    - to:
+        - podSelector: {matchExpressions: [{key: app.kubernetes.io/name, operator: In, values: [image-provider]}]}
+      ports: [{port: 8081, protocol: TCP}]
+    - to:
+        - podSelector: {matchExpressions: [{key: app.kubernetes.io/name, operator: In, values: [flagd]}]}
+      ports: [{port: 8013, protocol: TCP}, {port: 8016, protocol: TCP}]
+  ingress:
+    - from:
+        - podSelector: {matchExpressions: [{key: app.kubernetes.io/name, operator: In, values: [opentelemetry-collector]}]}
+      ports: [{port: 8080, protocol: TCP}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: frontend
+  namespace: techx-storefront
+spec:
+  podSelector: {matchLabels: {app.kubernetes.io/name: frontend}}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector: {matchExpressions: [{key: app.kubernetes.io/name, operator: In, values: [frontend-proxy]}]}
+      ports: [{port: 8080, protocol: TCP}]
+  egress:
+    - to:
+        - podSelector: {matchExpressions: [{key: app.kubernetes.io/name, operator: In, values: [cart, checkout, product-catalog, recommendation, currency, ad, shipping, product-reviews]}]}
+      ports: [{port: 8080, protocol: TCP}]
+    - to:
+        - podSelector: {matchExpressions: [{key: app.kubernetes.io/name, operator: In, values: [image-provider]}]}
+      ports: [{port: 8081, protocol: TCP}]
+    - to:
+        - podSelector: {matchExpressions: [{key: app.kubernetes.io/name, operator: In, values: [flagd]}]}
+      ports: [{port: 8013, protocol: TCP}, {port: 8016, protocol: TCP}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: image-provider
+  namespace: techx-storefront
+spec:
+  podSelector: {matchLabels: {app.kubernetes.io/name: image-provider}}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: {matchExpressions: [{key: app.kubernetes.io/name, operator: In, values: [frontend-proxy, frontend, opentelemetry-collector]}]}
+      ports: [{port: 8081, protocol: TCP}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: flagd
+  namespace: techx-storefront
+spec:
+  podSelector: {matchLabels: {app.kubernetes.io/name: flagd}}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: {matchExpressions: [{key: app.kubernetes.io/name, operator: In, values: [frontend-proxy, frontend, checkout, cart, recommendation, fraud-detection, product-catalog, payment, ad, email]}]}
+      ports: [{port: 8013, protocol: TCP}, {port: 8016, protocol: TCP}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: cart
+  namespace: techx-storefront
+spec:
+  podSelector: {matchLabels: {app.kubernetes.io/name: cart}}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector: {matchExpressions: [{key: app.kubernetes.io/name, operator: In, values: [frontend, checkout]}]}
+      ports: [{port: 8080, protocol: TCP}]
+  egress:
+    - to:
+        - podSelector: {matchExpressions: [{key: app.kubernetes.io/name, operator: In, values: [valkey-cart]}]}
+      ports: [{port: 6379, protocol: TCP}]
+    - to:
+        - podSelector: {matchExpressions: [{key: app.kubernetes.io/name, operator: In, values: [flagd]}]}
+      ports: [{port: 8013, protocol: TCP}, {port: 8016, protocol: TCP}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: checkout
+  namespace: techx-storefront
+spec:
+  podSelector: {matchLabels: {app.kubernetes.io/name: checkout}}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector: {matchExpressions: [{key: app.kubernetes.io/name, operator: In, values: [frontend]}]}
+      ports: [{port: 8080, protocol: TCP}]
+  egress:
+    - to:
+        - podSelector: {matchExpressions: [{key: app.kubernetes.io/name, operator: In, values: [cart, product-catalog, currency, payment, shipping, email]}]}
+      ports: [{port: 8080, protocol: TCP}]
+    - to:
+        - podSelector: {matchExpressions: [{key: app.kubernetes.io/name, operator: In, values: [kafka]}]}
+      ports: [{port: 9092, protocol: TCP}]
+    - to:
+        - podSelector: {matchExpressions: [{key: app.kubernetes.io/name, operator: In, values: [flagd]}]}
+      ports: [{port: 8013, protocol: TCP}, {port: 8016, protocol: TCP}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: product-catalog
+  namespace: techx-storefront
+spec:
+  podSelector: {matchLabels: {app.kubernetes.io/name: product-catalog}}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector: {matchExpressions: [{key: app.kubernetes.io/name, operator: In, values: [frontend, checkout, product-reviews, recommendation]}]}
+      ports: [{port: 8080, protocol: TCP}]
+  egress:
+    - to:
+        - podSelector: {matchExpressions: [{key: app.kubernetes.io/name, operator: In, values: [postgresql]}]}
+      ports: [{port: 5432, protocol: TCP}]
+    - to:
+        - podSelector: {matchExpressions: [{key: app.kubernetes.io/name, operator: In, values: [flagd]}]}
+      ports: [{port: 8013, protocol: TCP}, {port: 8016, protocol: TCP}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: recommendation
+  namespace: techx-storefront
+spec:
+  podSelector: {matchLabels: {app.kubernetes.io/name: recommendation}}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector: {matchExpressions: [{key: app.kubernetes.io/name, operator: In, values: [frontend]}]}
+      ports: [{port: 8080, protocol: TCP}]
+  egress:
+    - to:
+        - podSelector: {matchExpressions: [{key: app.kubernetes.io/name, operator: In, values: [product-catalog]}]}
+      ports: [{port: 8080, protocol: TCP}]
+    - to:
+        - podSelector: {matchExpressions: [{key: app.kubernetes.io/name, operator: In, values: [flagd]}]}
+      ports: [{port: 8013, protocol: TCP}, {port: 8016, protocol: TCP}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: currency
+  namespace: techx-storefront
+spec:
+  podSelector: {matchLabels: {app.kubernetes.io/name: currency}}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: {matchExpressions: [{key: app.kubernetes.io/name, operator: In, values: [frontend, checkout]}]}
+      ports: [{port: 8080, protocol: TCP}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ad
+  namespace: techx-storefront
+spec:
+  podSelector: {matchLabels: {app.kubernetes.io/name: ad}}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector: {matchExpressions: [{key: app.kubernetes.io/name, operator: In, values: [frontend]}]}
+      ports: [{port: 8080, protocol: TCP}]
+  egress:
+    - to:
+        - podSelector: {matchExpressions: [{key: app.kubernetes.io/name, operator: In, values: [flagd]}]}
+      ports: [{port: 8013, protocol: TCP}, {port: 8016, protocol: TCP}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: shipping
+  namespace: techx-storefront
+spec:
+  podSelector: {matchLabels: {app.kubernetes.io/name: shipping}}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector: {matchExpressions: [{key: app.kubernetes.io/name, operator: In, values: [frontend, checkout]}]}
+      ports: [{port: 8080, protocol: TCP}]
+  egress:
+    - to:
+        - podSelector: {matchExpressions: [{key: app.kubernetes.io/name, operator: In, values: [quote]}]}
+      ports: [{port: 8080, protocol: TCP}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: product-reviews
+  namespace: techx-storefront
+spec:
+  podSelector: {matchLabels: {app.kubernetes.io/name: product-reviews}}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector: {matchExpressions: [{key: app.kubernetes.io/name, operator: In, values: [frontend]}]}
+      ports: [{port: 8080, protocol: TCP}]
+  egress:
+    - to:
+        - podSelector: {matchExpressions: [{key: app.kubernetes.io/name, operator: In, values: [postgresql]}]}
+      ports: [{port: 5432, protocol: TCP}]
+    - to:
+        - podSelector: {matchExpressions: [{key: app.kubernetes.io/name, operator: In, values: [product-catalog]}]}
+      ports: [{port: 8080, protocol: TCP}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: payment
+  namespace: techx-storefront
+spec:
+  podSelector: {matchLabels: {app.kubernetes.io/name: payment}}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector: {matchExpressions: [{key: app.kubernetes.io/name, operator: In, values: [checkout]}]}
+      ports: [{port: 8080, protocol: TCP}]
+  egress:
+    - to:
+        - podSelector: {matchExpressions: [{key: app.kubernetes.io/name, operator: In, values: [flagd]}]}
+      ports: [{port: 8013, protocol: TCP}, {port: 8016, protocol: TCP}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: email
+  namespace: techx-storefront
+spec:
+  podSelector: {matchLabels: {app.kubernetes.io/name: email}}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector: {matchExpressions: [{key: app.kubernetes.io/name, operator: In, values: [checkout]}]}
+      ports: [{port: 8080, protocol: TCP}]
+  egress:
+    - to:
+        - podSelector: {matchExpressions: [{key: app.kubernetes.io/name, operator: In, values: [flagd]}]}
+      ports: [{port: 8013, protocol: TCP}, {port: 8016, protocol: TCP}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: kafka
+  namespace: techx-storefront
+spec:
+  podSelector: {matchLabels: {app.kubernetes.io/name: kafka}}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector: {matchExpressions: [{key: app.kubernetes.io/name, operator: In, values: [checkout, accounting, fraud-detection]}]}
+      ports: [{port: 9092, protocol: TCP}]
+    - from:
+        - podSelector: {matchExpressions: [{key: app.kubernetes.io/name, operator: In, values: [kafka]}]}
+      ports: [{port: 9092, protocol: TCP}, {port: 9093, protocol: TCP}]
+  egress:
+    - to:
+        - podSelector: {matchExpressions: [{key: app.kubernetes.io/name, operator: In, values: [kafka]}]}
+      ports: [{port: 9092, protocol: TCP}, {port: 9093, protocol: TCP}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: postgresql
+  namespace: techx-storefront
+spec:
+  podSelector: {matchLabels: {app.kubernetes.io/name: postgresql}}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: {matchExpressions: [{key: app.kubernetes.io/name, operator: In, values: [product-reviews, accounting, product-catalog, opentelemetry-collector]}]}
+      ports: [{port: 5432, protocol: TCP}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: valkey-cart
+  namespace: techx-storefront
+spec:
+  podSelector: {matchLabels: {app.kubernetes.io/name: valkey-cart}}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: {matchExpressions: [{key: app.kubernetes.io/name, operator: In, values: [cart, opentelemetry-collector]}]}
+      ports: [{port: 6379, protocol: TCP}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: quote
+  namespace: techx-storefront
+spec:
+  podSelector: {matchLabels: {app.kubernetes.io/name: quote}}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: {matchExpressions: [{key: app.kubernetes.io/name, operator: In, values: [shipping]}]}
+      ports: [{port: 8080, protocol: TCP}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: accounting
+  namespace: techx-storefront
+spec:
+  podSelector: {matchLabels: {app.kubernetes.io/name: accounting}}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - podSelector: {matchExpressions: [{key: app.kubernetes.io/name, operator: In, values: [postgresql]}]}
+      ports: [{port: 5432, protocol: TCP}]
+    - to:
+        - podSelector: {matchExpressions: [{key: app.kubernetes.io/name, operator: In, values: [kafka]}]}
+      ports: [{port: 9092, protocol: TCP}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: fraud-detection
+  namespace: techx-storefront
+spec:
+  podSelector: {matchLabels: {app.kubernetes.io/name: fraud-detection}}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - podSelector: {matchExpressions: [{key: app.kubernetes.io/name, operator: In, values: [kafka]}]}
+      ports: [{port: 9092, protocol: TCP}]
+    - to:
+        - podSelector: {matchExpressions: [{key: app.kubernetes.io/name, operator: In, values: [flagd]}]}
+      ports: [{port: 8013, protocol: TCP}, {port: 8016, protocol: TCP}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: opentelemetry-collector
+  namespace: techx-storefront
+spec:
+  podSelector: {matchLabels: {app.kubernetes.io/name: opentelemetry-collector}}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - podSelector: {matchExpressions: [{key: app.kubernetes.io/name, operator: In, values: [postgresql]}]}
+      ports: [{port: 5432, protocol: TCP}]
+    - to:
+        - podSelector: {matchExpressions: [{key: app.kubernetes.io/name, operator: In, values: [valkey-cart]}]}
+      ports: [{port: 6379, protocol: TCP}]
+    - to:
+        - podSelector: {matchExpressions: [{key: app.kubernetes.io/name, operator: In, values: [frontend-proxy]}]}
+      ports: [{port: 8080, protocol: TCP}]
+    - to:
+        - podSelector: {matchExpressions: [{key: app.kubernetes.io/name, operator: In, values: [image-provider]}]}
+      ports: [{port: 8081, protocol: TCP}]
+    - to:
+        - podSelector: {matchExpressions: [{key: app.kubernetes.io/name, operator: In, values: [prometheus]}]}
+      ports: [{port: 9090, protocol: TCP}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: prometheus
+  namespace: techx-storefront
+spec:
+  podSelector: {matchLabels: {app.kubernetes.io/name: prometheus}}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: {matchExpressions: [{key: app.kubernetes.io/name, operator: In, values: [opentelemetry-collector]}]}
+      ports: [{port: 9090, protocol: TCP}]
