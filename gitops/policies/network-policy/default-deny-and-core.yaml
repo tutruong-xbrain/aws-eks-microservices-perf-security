@@ -30,6 +30,25 @@ spec:
           podSelector:
             matchLabels: {app.kubernetes.io/name: opentelemetry-collector}
       ports: [{port: 4317}, {port: 4318}]
+    # AWS VPC CNI eBPF evaluates egress before kube-proxy DNATs Service ClusterIPs (172.20.0.0/16).
+    # Allow pre-DNAT Service ClusterIP egress on storefront ports while destination Pod Ingress
+    # policies enforce strict per-service Zero Trust allowlists after DNAT.
+    - to:
+        - ipBlock: {cidr: 172.20.0.0/16}
+      ports:
+        - {port: 53, protocol: UDP}
+        - {port: 53, protocol: TCP}
+        - {port: 4317, protocol: TCP}
+        - {port: 4318, protocol: TCP}
+        - {port: 5432, protocol: TCP}
+        - {port: 6379, protocol: TCP}
+        - {port: 8013, protocol: TCP}
+        - {port: 8016, protocol: TCP}
+        - {port: 8080, protocol: TCP}
+        - {port: 8081, protocol: TCP}
+        - {port: 9090, protocol: TCP}
+        - {port: 9092, protocol: TCP}
+        - {port: 9093, protocol: TCP}
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
