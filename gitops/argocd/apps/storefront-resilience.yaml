@@ -1,0 +1,26 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: techx-storefront-resilience
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/tutruong-xbrain/aws-eks-microservices-perf-security.git
+    targetRevision: main
+    path: gitops/apps/storefront
+    directory:
+      include: "{hpa-a2.yaml,resilience-a3.yaml,ingress-alb.yaml}"
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: techx-storefront
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

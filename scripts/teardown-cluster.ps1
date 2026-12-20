@@ -1,6 +1,11 @@
 param([switch]$DestroyInfrastructure)
 . "$PSScriptRoot/cluster-common.ps1"
 $tf = Get-LabOutputs
+# Remove Argo CD root/child Applications first so GitOps selfHeal does not recreate resources during teardown.
+$argoNs = Invoke-Checked kubectl get namespace argocd --ignore-not-found -o name
+if ($argoNs) {
+    Invoke-Checked kubectl -n argocd delete applications.argoproj.io --all --ignore-not-found --wait --timeout=10m
+}
 # Keep both controllers alive until their cloud resource finalizers finish.
 $ns = Invoke-Checked kubectl get namespace $Namespace --ignore-not-found -o name
 if ($ns) {
@@ -38,6 +43,7 @@ foreach ($release in 'karpenter','aws-load-balancer-controller','metrics-server'
     Invoke-Checked helm uninstall $release -n kube-system --ignore-not-found --wait --timeout 10m
 }
 Invoke-Checked helm uninstall kyverno -n kyverno --ignore-not-found --wait --timeout 10m
+Invoke-Checked helm uninstall argocd -n argocd --ignore-not-found --wait --timeout 10m
 if ($DestroyInfrastructure) {
     # Terraform still requires interactive confirmation of the destroy plan.
     Invoke-Checked terraform "-chdir=$Infra" destroy
