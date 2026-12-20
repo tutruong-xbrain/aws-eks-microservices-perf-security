@@ -6,13 +6,15 @@ components:
         value: "5"
       - name: LOCUST_SPAWN_RATE
         value: "1"
+      - name: LOCUST_BROWSER_TRAFFIC_ENABLED
+        value: "false"
     resources:
       requests:
-        cpu: 100m
+        cpu: 150m
         memory: 256Mi
       limits:
-        cpu: 600m
-        memory: 1024Mi
+        cpu: 1000m
+        memory: 1536Mi
   frontend-proxy:
     podAnnotations:
       lab.eks-perf-sec/resilience: a3
