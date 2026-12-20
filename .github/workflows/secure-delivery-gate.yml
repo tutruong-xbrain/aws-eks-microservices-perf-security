@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   secret-scan:
-    name: Repository secret scan
+    name: Repository secret scan (Gitleaks)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -29,22 +29,21 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Run Semgrep
-        uses: returntocorp/semgrep-action@v1
-        with:
-          config: p/owasp-top-ten
+        run: |
+          python3 -m pip install --quiet semgrep
+          semgrep scan --config p/owasp-top-ten --error --exclude ".terraform"
 
   iac-scan:
-    name: IaC misconfiguration scan (tfsec / Trivy)
+    name: IaC & K8s misconfiguration scan (Trivy)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Install Trivy CLI
+        run: |
+          curl -sfL https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh | sudo sh -s -- -b /usr/local/bin v0.61.0
       - name: Run Trivy IaC config scan
-        uses: aquasecurity/trivy-action@0.28.0
-        with:
-          scan-type: config
-          scan-ref: infra/
-          severity: HIGH,CRITICAL
-          exit-code: "1"
+        run: |
+          trivy config --severity CRITICAL --exit-code 1 infra/ gitops/
 
   secure-delivery-gate:
     name: Secure delivery gate

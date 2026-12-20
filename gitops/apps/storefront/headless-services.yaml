@@ -1,0 +1,127 @@
+# Headless Services (clusterIP: None) eliminating kube-proxy VIP pinning for
+# long-lived HTTP/2 and gRPC connections when replicas scale via HPA.
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend-headless
+  namespace: techx-storefront
+  labels:
+    eks-perf-sec.io/optimization: headless-round-robin
+spec:
+  clusterIP: None
+  publishNotReadyAddresses: false
+  selector:
+    app.kubernetes.io/name: frontend
+  ports:
+    - name: http
+      protocol: TCP
+      port: 8080
+      targetPort: 8080
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: product-catalog-headless
+  namespace: techx-storefront
+  labels:
+    eks-perf-sec.io/optimization: headless-round-robin
+spec:
+  clusterIP: None
+  publishNotReadyAddresses: false
+  selector:
+    app.kubernetes.io/name: product-catalog
+  ports:
+    - name: grpc
+      protocol: TCP
+      port: 8080
+      targetPort: 8080
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: cart-headless
+  namespace: techx-storefront
+  labels:
+    eks-perf-sec.io/optimization: headless-round-robin
+spec:
+  clusterIP: None
+  publishNotReadyAddresses: false
+  selector:
+    app.kubernetes.io/name: cart
+  ports:
+    - name: grpc
+      protocol: TCP
+      port: 8080
+      targetPort: 8080
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: currency-headless
+  namespace: techx-storefront
+  labels:
+    eks-perf-sec.io/optimization: headless-round-robin
+spec:
+  clusterIP: None
+  publishNotReadyAddresses: false
+  selector:
+    app.kubernetes.io/name: currency
+  ports:
+    - name: grpc
+      protocol: TCP
+      port: 8080
+      targetPort: 8080
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: recommendation-headless
+  namespace: techx-storefront
+  labels:
+    eks-perf-sec.io/optimization: headless-round-robin
+spec:
+  clusterIP: None
+  publishNotReadyAddresses: false
+  selector:
+    app.kubernetes.io/name: recommendation
+  ports:
+    - name: grpc
+      protocol: TCP
+      port: 8080
+      targetPort: 8080
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ad-headless
+  namespace: techx-storefront
+  labels:
+    eks-perf-sec.io/optimization: headless-round-robin
+spec:
+  clusterIP: None
+  publishNotReadyAddresses: false
+  selector:
+    app.kubernetes.io/name: ad
+  ports:
+    - name: grpc
+      protocol: TCP
+      port: 8080
+      targetPort: 8080
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: email-headless
+  namespace: techx-storefront
+  labels:
+    eks-perf-sec.io/optimization: headless-round-robin
+spec:
+  clusterIP: None
+  publishNotReadyAddresses: false
+  selector:
+    app.kubernetes.io/name: email
+  ports:
+    - name: http
+      protocol: TCP
+      port: 8080
+      targetPort: 8080

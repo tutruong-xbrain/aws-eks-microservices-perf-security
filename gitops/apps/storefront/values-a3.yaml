@@ -2,6 +2,9 @@ components:
   load-generator:
     enabled: false
   frontend-proxy:
+    envOverrides:
+      - name: FRONTEND_HOST
+        value: frontend-headless
     podAnnotations:
       lab.eks-perf-sec/resilience: a3
   frontend:
@@ -49,3 +52,15 @@ opentelemetry-collector:
             - otlp
             - spanmetrics
             - debug
+
+prometheus:
+  serverFiles:
+    prometheus.yml:
+      scrape_configs:
+        - job_name: prometheus
+          static_configs:
+            - targets: [localhost:9090]
+        - job_name: kube-state-metrics
+          scrape_interval: 15s
+          static_configs:
+            - targets: [kube-state-metrics:8080]

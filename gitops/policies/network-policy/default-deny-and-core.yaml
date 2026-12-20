@@ -461,11 +461,32 @@ metadata:
   namespace: techx-storefront
 spec:
   podSelector: {matchLabels: {app.kubernetes.io/name: prometheus}}
-  policyTypes: [Ingress]
+  policyTypes: [Ingress, Egress]
   ingress:
     - from:
         - podSelector: {matchExpressions: [{key: app.kubernetes.io/name, operator: In, values: [opentelemetry-collector, grafana]}]}
       ports: [{port: 9090, protocol: TCP}]
+  egress:
+    - to:
+        - podSelector: {matchLabels: {app.kubernetes.io/name: kube-state-metrics}}
+      ports: [{port: 8080, protocol: TCP}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: kube-state-metrics
+  namespace: techx-storefront
+spec:
+  podSelector: {matchLabels: {app.kubernetes.io/name: kube-state-metrics}}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector: {matchLabels: {app.kubernetes.io/name: prometheus}}
+      ports: [{port: 8080, protocol: TCP}]
+  egress:
+    - to:
+        - ipBlock: {cidr: 0.0.0.0/0}
+      ports: [{port: 443, protocol: TCP}, {port: 6443, protocol: TCP}]
 ---
 # Grafana and Jaeger are private ops UIs: no Ingress from public frontend-proxy.
 # Operators access them exclusively via IAM-authenticated kubectl port-forward.

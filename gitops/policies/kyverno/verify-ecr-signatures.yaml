@@ -1,0 +1,95 @@
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: verify-ecr-cosign-signatures
+  annotations:
+    policies.kyverno.io/title: Verify Amazon ECR Cosign Signatures and CycloneDX SBOM
+    policies.kyverno.io/category: Supply Chain Security
+    policies.kyverno.io/severity: high
+spec:
+  validationFailureAction: Enforce
+  background: true
+  webhookTimeoutSeconds: 30
+  rules:
+    - name: verify-github-oidc-ecr-signature
+      match:
+        any:
+          - resources:
+              kinds:
+                - Pod
+              namespaces:
+                - techx-storefront
+                - storefront-security
+              operations:
+                - CREATE
+                - UPDATE
+      verifyImages:
+        - imageReferences:
+            - "*.dkr.ecr.us-east-1.amazonaws.com/eks-perf-sec/*"
+          required: true
+          mutateDigest: false
+          verifyDigest: true
+          imageRegistryCredentials:
+            providers:
+              - amazon
+          attestors:
+            - count: 1
+              entries:
+                - keyless:
+                    subject: "https://github.com/tutruong-xbrain/aws-eks-microservices-perf-security/.github/workflows/supply-chain-ecr.yml@refs/heads/main"
+                    issuer: "https://token.actions.githubusercontent.com"
+                    rekor:
+                      url: "https://rekor.sigstore.dev"
+          attestations:
+            - type: https://cyclonedx.org/bom
+              attestors:
+                - count: 1
+                  entries:
+                    - keyless:
+                        subject: "https://github.com/tutruong-xbrain/aws-eks-microservices-perf-security/.github/workflows/supply-chain-ecr.yml@refs/heads/main"
+                        issuer: "https://token.actions.githubusercontent.com"
+                        rekor:
+                          url: "https://rekor.sigstore.dev"
+---
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: restrict-unapproved-registries
+  annotations:
+    policies.kyverno.io/title: Restrict Workloads to Approved Private ECR and Pinned Platform Registries
+    policies.kyverno.io/category: Supply Chain Security
+    policies.kyverno.io/severity: high
+spec:
+  validationFailureAction: Enforce
+  background: true
+  rules:
+    - name: allow-ecr-and-pinned-platform-images
+      match:
+        any:
+          - resources:
+              kinds:
+                - Pod
+              namespaces:
+                - techx-storefront
+                - storefront-security
+      validate:
+        message: "Only signed Amazon ECR first-party images or pinned platform images are allowed in this namespace."
+        foreach:
+          - list: "request.object.spec.containers"
+            deny:
+              conditions:
+                all:
+                  - key: "{{ element.image }}"
+                    operator: AnyNotIn
+                    value:
+                      - "*.dkr.ecr.us-east-1.amazonaws.com/eks-perf-sec/*"
+                      - "ghcr.io/open-telemetry/demo:2.1.3-*"
+                      - "ghcr.io/open-feature/flagd:*"
+                      - "quay.io/kiwigrid/k8s-sidecar:*"
+                      - "docker.io/grafana/grafana:*"
+                      - "jaegertracing/all-in-one:*"
+                      - "otel/opentelemetry-collector-contrib:*"
+                      - "quay.io/prometheus/prometheus:*"
+                      - "registry.k8s.io/kube-state-metrics/kube-state-metrics:*"
+                      - "valkey/valkey:*"
+                      - "busybox:1.37.0"

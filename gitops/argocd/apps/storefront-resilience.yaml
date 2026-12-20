@@ -14,7 +14,7 @@ spec:
     targetRevision: main
     path: gitops/apps/storefront
     directory:
-      include: "{hpa-a2.yaml,resilience-a3.yaml,ingress-alb.yaml}"
+      include: "{hpa-a2.yaml,resilience-a3.yaml,ingress-alb.yaml,headless-services.yaml}"
   destination:
     server: https://kubernetes.default.svc
     namespace: techx-storefront
@@ -24,3 +24,9 @@ spec:
       selfHeal: true
     syncOptions:
       - CreateNamespace=true
+      - RespectIgnoreDifferences=true
+  ignoreDifferences:
+    - group: networking.k8s.io
+      kind: Ingress
+      jqPathExpressions:
+        - '.metadata.annotations["alb.ingress.kubernetes.io/wafv2-acl-arn"]'
